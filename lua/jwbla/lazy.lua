@@ -19,7 +19,7 @@ vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
 return require('lazy').setup({
-    install = { colorscheme = { "catppuccin" } },
+    install = { colorscheme = { "moonfly" } },
     spec = {
         { import = "jwbla.plugins" },
     },

@@ -1,31 +1,111 @@
-vim.g.mapleader = " "
-vim.keymap.set("n", "<leader>pv", vim.cmd.Ex)
-vim.keymap.set("n", "<leader>fr", [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]]) -- replace word under cursor
--- This block CTRL+HJKL to move between windows
-vim.api.nvim_set_keymap("n", "<C-h>", "<C-w>h", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<C-j>", "<C-w>j", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<C-k>", "<C-w>k", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<C-l>", "<C-w>l", { noremap = true, silent = true })
--- CTRL+SHIFT+HJKL to swap windows in direction
-vim.api.nvim_set_keymap("n", "<C-S-h>", "<C-w>H", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<C-S-j>", "<C-w>J", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<C-S-k>", "<C-w>K", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<C-S-l>", "<C-w>L", { noremap = true, silent = true })
--- This block remaps ALT+,.ts to resize windows
-vim.api.nvim_set_keymap("n", "<M-,>", "<c-w>5<", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<M-.>", "<c-w>5>", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<M-t>", "<C-W>+", { noremap = true, silent = true })
-vim.api.nvim_set_keymap("n", "<M-s>", "<C-W>-", { noremap = true, silent = true })
+-- Right-hand-first keymaps. Every binding below is typeable with the right hand alone.
+-- Shape: <leader> -> prefix -> key. Prefixes: p pickers, l lsp, o open, ; git, m make.
+-- Windows: <C-hjkl> focus (unchanged), \ + key for management, Alt for resize.
+-- Old keys live in lua/jwbla/aliases.lua behind a STRICT flag.
+-- Spec: docs/right-hand-keymaps.md
 
--- This is just for fun
-vim.api.nvim_set_keymap("n", "<leader>fu", "<cmd>CellularAutomaton make_it_rain<CR>", { noremap = true, silent = true})
+vim.g.mapleader      = " "
+vim.g.maplocalleader = " "  -- must NOT stay "\": that is now the window leader
+vim.opt.timeoutlen   = 400
 
--- Git blame
-vim.api.nvim_set_keymap("n", "<leader>gb", ":Git blame<CR>", { noremap = true, silent = true})
+local map = vim.keymap.set
+local function o(desc) return { noremap = true, silent = true, desc = desc } end
 
--- ToggleComments
-vim.api.nvim_set_keymap("n", "<leader>/", "<cmd>HideComments<CR>", { noremap = true, silent = true})
+-- ── Escape without the left hand ──────────────────────────────
+-- <C-[> is natively Esc in every mode and needs no mapping.
+map("i", "jk", "<Esc>",        o("Escape"))
+map("t", "jk", "<C-\\><C-n>",  o("Escape terminal"))
 
+-- ── Window navigation: one chord, the primary path ────────────
+-- \hjkl does the same thing for when you'd rather not hold Ctrl.
+for _, k in ipairs({ "h", "j", "k", "l" }) do
+  map("n", "<C-" .. k .. ">",  "<C-w>" .. k,          o("Focus window " .. k))
+  map("n", "\\" .. k,          "<C-w>" .. k,          o("Focus window " .. k))
+  map("n", "\\" .. k:upper(),  "<C-w>" .. k:upper(),  o("Move window " .. k:upper()))
+end
+
+-- ── Window management: \ plus one key, unshifted ──────────────
+map("n", "\\\\",   "<cmd>vsplit<CR>", o("Split vertical"))
+map("n", "\\-",    "<cmd>split<CR>",  o("Split horizontal"))
+map("n", "\\o",    "<C-w>o",          o("Only this window"))
+map("n", "\\p",    "<C-w>p",          o("Previous window"))
+map("n", "\\=",    "<C-w>=",          o("Equalize windows"))
+map("n", "\\<BS>", "<C-w>c",          o("Close window"))
+
+-- Resize stays on Alt: held modifiers repeat better than key sequences.
+map("n", "<M-,>", "<C-w>5<", o("Window narrower"))
+map("n", "<M-.>", "<C-w>5>", o("Window wider"))
+map("n", "<M-k>", "<C-w>+",  o("Window taller"))
+map("n", "<M-j>", "<C-w>-",  o("Window shorter"))
+
+-- Visual: move selected lines
+map("v", "<A-k>", ":move '<-2<CR>gv=gv", o("Move lines up"))
+map("v", "<A-j>", ":move '>+1<CR>gv=gv", o("Move lines down"))
+
+-- ── Insert-mode chords: snippet jumps + delete-word, resolved ─
+-- (These used to live on <Tab>/<S-Tab> inside the nvim-cmp mapping table.)
+local function ls_jump(dir)
+  local ok, ls = pcall(require, "luasnip")
+  if not ok then return false end
+  local can = ls.locally_jumpable or ls.jumpable
+  if can(dir) then ls.jump(dir) return true end
+  return false
+end
+
+map({ "i", "s" }, "<C-l>", function() ls_jump(1) end, o("Snippet: next placeholder"))
+map("s", "<C-h>", function() ls_jump(-1) end, o("Snippet: prev placeholder"))
+map("i", "<C-h>", function()
+  if not ls_jump(-1) then
+    vim.api.nvim_feedkeys(vim.keycode("<C-w>"), "n", false)
+  end
+end, o("Snippet: prev placeholder, else delete word back"))
+
+-- ── <leader>l' : regex rename, lives next to LSP rename ───────
+-- Not silent: it deliberately leaves you in the cmdline.
+map("n", "<leader>l'",
+  [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]],
+  { noremap = true, desc = "Substitute word under cursor" })
+
+-- ── <leader>o : Open / toggle ─────────────────────────────────
+map("n", "<leader>oh", vim.cmd.Ex,                      o("File explorer"))
+map("n", "<leader>o/", "<cmd>HideComments<CR>",         o("Hide comments"))
+map("n", "<leader>o,", "<cmd>WordWrap<CR>",             o("Word wrap"))
+map("n", "<leader>o.", "<cmd>CellularAutomaton make_it_rain<CR>", o("Make it rain"))
+map("n", "<leader>om", function() require("FTerm").toggle() end, o("Floating terminal"))
+
+-- Option toggles. Each reports its new state so the effect is visible.
+local function toggle(name, get, set)
+  return function()
+    local on = not get()
+    set(on)
+    vim.notify(name .. ": " .. (on and "on" or "off"))
+  end
+end
+map("n", "<leader>oi", toggle("Inlay hints",
+  function() return vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }) end,
+  function(on) vim.lsp.inlay_hint.enable(on, { bufnr = 0 }) end), o("Inlay hints"))
+map("n", "<leader>oo", toggle("Diagnostics",
+  function() return vim.diagnostic.is_enabled() end,
+  function(on) vim.diagnostic.enable(on) end), o("Diagnostics"))
+map("n", "<leader>o'", toggle("Whitespace",
+  function() return vim.wo.list end,
+  function(on) vim.wo.list = on end), o("Show whitespace"))
+map("n", "<leader>o-", toggle("Colour column",
+  function() return vim.wo.colorcolumn ~= "" end,
+  function(on) vim.wo.colorcolumn = on and "100" or "" end), o("Colour column"))
+map("n", "<leader>o=", toggle("Relative numbers",
+  function() return vim.wo.relativenumber end,
+  function(on) vim.wo.relativenumber = on end), o("Relative numbers"))
+map("n", "<leader>o]", toggle("Spell",
+  function() return vim.wo.spell end,
+  function(on) vim.wo.spell = on end), o("Spell check"))
+
+-- ── <leader>; : Git ───────────────────────────────────────────
+map("n", "<leader>;j", "<cmd>Git<CR>",       o("Git status"))
+map("n", "<leader>;k", "<cmd>Git blame<CR>", o("Git blame"))
+map("n", "<leader>;l", "<cmd>Git diff<CR>",  o("Git diff"))
+
+-- ── <leader>m : Make / run ────────────────────────────────────
 function RunSelectionInFTerm()
   local start_line, start_col = vim.fn.getpos("'<")[2], vim.fn.getpos("'<")[3]
   local end_line, end_col = vim.fn.getpos("'>")[2], vim.fn.getpos("'>")[3]
@@ -48,9 +128,6 @@ function RunSelectionInFTerm()
   require("FTerm").scratch({ cmd = command })
 end
 
--- Map it to a keybinding in visual mode
-vim.api.nvim_set_keymap("v", "<leader>r", ":lua RunSelectionInFTerm()<CR>", { noremap = true, silent = true })
-
 function JSReplFTerm()
   local filetype = vim.bo.filetype
   local filename = vim.fn.expand("%:p") -- Get full path of the current file
@@ -64,21 +141,34 @@ function JSReplFTerm()
   end
 end
 
-vim.api.nvim_set_keymap("n", "<leader>js", ":lua JSReplFTerm()<CR>", { noremap = true, silent = true })
+map("v", "<leader>mm", ":lua RunSelectionInFTerm()<CR>", o("Run selection"))
+map("n", "<leader>mj", ":lua JSReplFTerm()<CR>",         o("JS repl / run file"))
+map("n", "<leader>mo", "<cmd>OverseerToggle<CR>",        o("Overseer toggle"))
+map("n", "<leader>mk", "<cmd>OverseerRun<CR>",           o("Overseer run task"))
+map("n", "<leader>ml", function()
+  local overseer = require("overseer")
+  local tasks = overseer.list_tasks({ recent_first = true })
+  if vim.tbl_isempty(tasks) then
+    vim.notify("No overseer task to restart", vim.log.levels.WARN)
+  else
+    overseer.run_action(tasks[1], "restart")
+  end
+end, o("Overseer restart last"))
 
--- Toggle Bottom Terminal
-vim.keymap.set("n", "<C-n>", function()
-  -- Check if terminal is already open
+-- vim-tbone: send text to the previously active tmux pane. Only useful inside tmux.
+map("n", "<leader>m;", ":Twrite {last}<CR>", o("Send line to tmux pane"))
+map("v", "<leader>m;", ":Twrite {last}<CR>", o("Send selection to tmux pane"))
+
+-- ── Terminal toggle ───────────────────────────────────────────
+function ToggleTerminal()
   for _, win in ipairs(vim.api.nvim_list_wins()) do
-    local buf = vim.api.nvim_win_get_buf(win)
-    if vim.bo[buf].buftype == "terminal" then
+    if vim.bo[vim.api.nvim_win_get_buf(win)].buftype == "terminal" then
       vim.api.nvim_win_close(win, true)
       return
     end
   end
-
-  -- If not open, open a new terminal in bottom split
   vim.cmd("belowright split | terminal")
   vim.cmd("startinsert")
-end, { desc = "Toggle bottom terminal" })
-
+end
+map("n", "<C-n>",      ToggleTerminal, o("Toggle bottom terminal"))
+map("n", "<leader>oj", ToggleTerminal, o("Toggle bottom terminal"))

@@ -4,8 +4,8 @@ return {
         cmd = "ZenMode",
     },
     config = function()
-        vim.keymap.set('n', '<leader>zm', function()
+        vim.keymap.set('n', '<leader>o;', function()
             require('zen-mode').toggle()
-        end)
+        end, { desc = "Zen mode" })
     end
 }

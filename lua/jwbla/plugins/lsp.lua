@@ -93,23 +93,7 @@ return {
                 ['<C-y>'] = cmp.mapping.confirm({ select = true }),
                 ["<C-Space>"] = cmp.mapping.complete(),
 
-                -- Jump forward in snippet placeholders
-                ["<Tab>"] = cmp.mapping(function(fallback)
-                    if luasnip.jumpable(1) then
-                        luasnip.jump(1)
-                    else
-                        fallback()
-                    end
-                end, { "i", "s" }),
-
-                -- Jump backward in snippet placeholders
-                ["<S-Tab>"] = cmp.mapping(function(fallback)
-                    if luasnip.jumpable(-1) then
-                        luasnip.jump(-1)
-                    else
-                        fallback()
-                    end
-                end, { "i", "s" }),
+                -- Snippet placeholder jumps live on <C-l>/<C-h> in remap.lua.
             }),
             sources = cmp.config.sources({
                 { name = 'nvim_lsp' },
@@ -117,6 +101,16 @@ return {
             }, {
                 { name = 'buffer' },
             })
+        })
+
+        -- cmp-cmdline was a dependency but never wired up.
+        cmp.setup.cmdline({ "/", "?" }, {
+            mapping = cmp.mapping.preset.cmdline(),
+            sources = { { name = "buffer" } },
+        })
+        cmp.setup.cmdline(":", {
+            mapping = cmp.mapping.preset.cmdline(),
+            sources = cmp.config.sources({ { name = "path" } }, { { name = "cmdline" } }),
         })
 
         vim.diagnostic.config({

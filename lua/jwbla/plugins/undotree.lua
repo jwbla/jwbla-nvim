@@ -3,7 +3,7 @@ return {
 
     config = function()
         -- Set the keymap for toggling undotree
-        vim.keymap.set("n", "<leader>u", vim.cmd.UndotreeToggle)
+        vim.keymap.set("n", "<leader>ou", vim.cmd.UndotreeToggle, { desc = "Undotree" })
 
         -- Determine the operating system
         local is_windows = vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1

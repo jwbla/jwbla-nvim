@@ -3,7 +3,7 @@ return {
     "jwbla/search-tree.nvim",
     config = function()
       require("search-tree").setup({
-        keymap = "<leader>pt",
+        keymap = "<leader>p/",
         window = {
           position = "float",
           width = 0.8,

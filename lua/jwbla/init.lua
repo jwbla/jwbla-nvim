@@ -1,45 +1,49 @@
 require("jwbla.remap")
+require("jwbla.aliases")
+require("jwbla.keystats").setup()
 require("jwbla.set")
 require("jwbla.lazy")
 require("jwbla.treesitter")
+require("jwbla.left").setup()   -- left-hand mirror; must come after all mappings exist
 
 require 'colorizer'.setup()
 local autocmd = vim.api.nvim_create_autocmd
-vim.cmd.colorscheme "catppuccin-mocha"
+vim.cmd.colorscheme "moonfly"
 vim.opt.laststatus=3
 vim.opt.foldmethod="indent"
 vim.opt.foldlevel=99
 
 autocmd('LspAttach', {
     callback = function(e)
-        local opts = { buffer = e.buf }
-        vim.keymap.set("n", "gd", function() vim.lsp.buf.definition() end, opts)
-        vim.keymap.set("n", "K", function() vim.lsp.buf.hover() end, opts)
-        vim.keymap.set("n", "<leader>vws", function() vim.lsp.buf.workspace_symbol() end, opts)
-        vim.keymap.set("n", "<leader>vd", function() vim.diagnostic.open_float() end, opts)
-        vim.keymap.set("n", "<leader>ca", function() vim.lsp.buf.code_action() end, opts)
-        vim.keymap.set("n", "<leader>vrr", function() vim.lsp.buf.references() end, opts)
-        vim.keymap.set("n", "<leader>vrn", function() vim.lsp.buf.rename() end, opts)
-        vim.keymap.set("i", "<C-h>", function() vim.lsp.buf.signature_help() end, opts)
-        vim.keymap.set("n", "[d", function() vim.diagnostic.goto_next() end, opts)
-        vim.keymap.set("n", "]d", function() vim.diagnostic.goto_prev() end, opts)
+        local map = vim.keymap.set
+        local function o(desc) return { buffer = e.buf, silent = true, desc = desc } end
+
+        map("n", "<leader>lj", vim.lsp.buf.definition,       o("Definition"))
+        map("n", "<C-]>",      vim.lsp.buf.definition,       o("Definition"))
+        map("n", "K",          vim.lsp.buf.hover,            o("Hover"))
+        map("n", "<leader>lk", vim.lsp.buf.code_action,      o("Code action"))
+        map("v", "<leader>lk", vim.lsp.buf.code_action,      o("Code action"))
+        map("n", "<leader>ll", vim.lsp.buf.references,       o("References"))
+        map("n", "<leader>l;", vim.lsp.buf.rename,           o("Rename"))
+        map("n", "<leader>lh", vim.diagnostic.open_float,    o("Line diagnostics"))
+        map("n", "<leader>ly", vim.lsp.buf.workspace_symbol, o("Workspace symbols"))
+        map("n", "<leader>li", vim.lsp.buf.implementation,   o("Implementation"))
+        map("n", "<leader>lu", vim.lsp.buf.type_definition,  o("Type definition"))
+        map("n", "<leader>lp", vim.lsp.buf.declaration,      o("Declaration"))
+        map("n", "<leader>lo", vim.lsp.buf.signature_help,   o("Signature / params"))
+        map("n", "<leader>l=", function() vim.lsp.buf.format({ async = true }) end,
+                                                             o("Format"))
+
+        -- Signature help moved OFF insert <C-h>, which frees ctrl-backspace again.
+        map("i", "<C-k>", vim.lsp.buf.signature_help, o("Signature help"))
+
+        -- Direction fixed (these were inverted) + 0.11 API.
+        map("n", "]d", function() vim.diagnostic.jump({ count =  1, float = true }) end,
+                       o("Next diagnostic"))
+        map("n", "[d", function() vim.diagnostic.jump({ count = -1, float = true }) end,
+                       o("Prev diagnostic"))
     end
 })
-
--- Move selected lines up
-vim.api.nvim_set_keymap('v', '<A-k>', ":move '<-2<CR>gv=gv", { noremap = true, silent = true })
-
--- Move selected lines down
-vim.api.nvim_set_keymap('v', '<A-j>', ":move '>+1<CR>gv=gv", { noremap = true, silent = true })
-
--- Horizontal Split
-vim.keymap.set('n', '<C-S-\\>', ':split<CR>', { noremap = true, silent = true })
-
--- Vertical Split (ala vscode)
-vim.keymap.set('n', '<C-\\>', ':vsplit<CR>', { noremap = true, silent = true })
-
--- ctrl+backspace deletes word in insert mode
-vim.keymap.set('i', '<C-h>', '<C-w>')
 
 require('overseer').setup();
 
